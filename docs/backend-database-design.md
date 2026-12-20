@@ -1,0 +1,158 @@
+# Backend and Database Design
+
+This document records the approved Phase 2 design. It describes planned module
+boundaries and database rules; authentication and business APIs have not been
+implemented.
+
+## Modular monolith
+
+The backend runs as one NestJS application and uses one PostgreSQL database.
+Nest modules keep domain responsibilities separate without introducing
+distributed services or cross-service consistency problems.
+
+```mermaid
+flowchart LR
+  Auth --> Users
+  Products --> Categories
+  Cart --> Products
+  Orders --> Cart
+  Orders --> Users
+  Orders --> Products
+  Orders --> Payments
+  Orders --> Delivery
+  Admin --> Delivery
+  Admin --> Payments
+  Admin --> Users
+  Admin --> Products
+  Admin --> Categories
+  Admin --> Orders
+```
+
+Payments and Delivery do not depend on Orders. Orders coordinates checkout and
+delegates payment and delivery work through their module services. Admin
+operations also delegate to domain services instead of implementing business
+rules a second time.
+
+| Module | Responsibility |
+| --- | --- |
+| Auth | Registration, login, sessions, and authorization in a later phase; uses Users for account data. |
+| Users | Customer and administrator profiles, account state, and saved addresses. |
+| Products | Product details, daily prices, units, availability, stock, and images; uses Categories. |
+| Categories | Product classification and category availability. |
+| Cart | Persistent customer cart and cart items; checks product state through Products. |
+| Orders | Checkout orchestration, order snapshots, status transitions, cancellation, and inventory consistency. |
+| Payments | Payment records and payment-provider integration; starts with cash on delivery and can later support UPI. |
+| Delivery | Delivery status, delivery charges, service-area rules, and address snapshots. |
+| Admin | Administrative use cases that delegate to the relevant domain services. |
+
+Controllers handle HTTP concerns and call application services. Services own
+business rules and transaction boundaries. Services are the only layer that
+should access Prisma; start with Prisma-backed module services rather than
+adding generic repositories for every table. Extract a module-owned repository
+when query complexity or a real testing boundary justifies it.
+
+Organize Zod schemas and request/response types with their owning module.
+Reusable infrastructure such as Prisma access, configuration, and shared
+validation helpers belongs in common infrastructure modules, not in domain
+modules. Avoid circular dependencies.
+The backend scaffold currently uses Vitest, while the Phase 2 stack specifies
+Jest. Resolve that test-runner mismatch before adding backend tests.
+
+## Database relationship diagram
+
+```mermaid
+erDiagram
+  User ||--o{ Address : saves
+  User ||--o| Cart : owns
+  User ||--o{ Order : places
+  Category ||--o{ Product : classifies
+  Product ||--o{ ProductImage : has
+  Cart ||--o{ CartItem : contains
+  Product ||--o{ CartItem : referenced_by
+  Order ||--|{ OrderItem : contains
+  Product ||--o{ OrderItem : referenced_by
+  Order ||--o{ Payment : records
+  Order ||--o| Delivery : has
+```
+
+The diagram corresponds to the models in
+[schema.prisma](../server/prisma/schema.prisma).
+
+## Relationship and lifecycle decisions
+
+- Each product belongs to exactly one category; a category can have many
+  products.
+- Each user has at most one persistent cart. A cart contains at most one line
+  for a given product.
+- An order keeps product name, unit, quantity, unit price, and line total as a
+  snapshot. Later catalog edits therefore do not rewrite the order's item
+  details.
+- An order can have multiple payment attempts or records, and has at most one
+  delivery record.
+- Delivery stores a copy of the recipient and address fields. Editing or
+  removing a saved address later does not change delivery history.
+- Product and category availability are represented by status/active fields
+  rather than deleting catalog records. Orders, order items, payments, and
+  deliveries are retained; their foreign keys restrict deletion of referenced
+  records.
+- `Product.stockQuantity` is the current stock balance, not an audit ledger.
+  Add a stock-movement history only if operational reconciliation requires it.
+
+## Integrity and business rules
+
+### Enforced by PostgreSQL
+
+- Primary keys are UUIDs; foreign keys protect all declared relationships.
+- Phone, optional email, category slug, order number, and non-null provider
+  reference values are unique. A unique nullable email allows multiple users
+  without email addresses in PostgreSQL.
+- Unique constraints enforce one cart per user, one product per cart, one
+  delivery per order, and one image ordering position per product.
+- Monetary values use fixed-precision `Decimal`, not floating-point values.
+  Quantities and stock use `Decimal(12,3)` to support fractional weights.
+- Timestamps use `TIMESTAMPTZ`; important lookup paths have explicit indexes.
+- Check constraints reject non-positive product prices, cart/order quantities,
+  order-item prices, and payment amounts; negative stock and delivery charges;
+  negative image sort positions; and fractional piece quantities in order
+  items. Order line totals may be zero to allow for rounding.
+
+### Enforced by application services
+
+- Only active, available products with sufficient stock can be checked out.
+- Piece quantities must be whole numbers in both cart and order flows. The
+  database can check order-item units directly; it cannot check a cart item's
+  quantity against the unit on its related product with a normal row-level
+  constraint. The cart service must validate this.
+- Cart prices are not trusted as order prices. Checkout reads the current
+  product price and stores it in the order-item snapshot.
+- The order subtotal, line totals, total, and delivery charge must agree.
+  These are cross-row/calculated invariants and are validated while creating
+  the order transactionally.
+- Delivery address and postal code must be within the seller's configured
+  service area.
+- Order and payment status transitions must be validated; cancellation must
+  restore stock at most once.
+
+## Checkout transaction requirements
+
+Checkout must be one database transaction. In that transaction, re-read the
+cart and product state, validate quantities and serviceability, reserve or
+decrement stock with a conditional database update that succeeds only when
+enough stock remains, and create the order, item snapshots, payment record,
+delivery snapshot, and cart changes. If any product cannot be reserved or any
+insert fails, roll back the entire transaction so the customer cannot receive
+an order with partially updated stock.
+
+Cancellation must also use a transaction and a valid status transition so stock
+is restored once, not on repeated cancellation requests. Keep payment-provider
+network calls outside the database transaction; persist their results in a
+separate step. Checkout retry/idempotency behavior must be designed before
+exposing a public checkout API.
+
+## Migration workflow
+
+The initial migration is
+[20261220144000_initial_schema](../server/prisma/migrations/20261220144000_initial_schema/migration.sql).
+Use `npx prisma migrate dev` for local development and
+`npx prisma migrate deploy` for deployment. Keep database credentials in
+environment configuration and never commit `.env` files.
