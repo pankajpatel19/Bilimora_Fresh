@@ -366,7 +366,10 @@ describe('OrdersService', () => {
     );
     expect(transaction.delivery.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { orderId },
+        where: {
+          orderId,
+          status: { in: ['PENDING', 'ASSIGNED', 'FAILED'] },
+        },
         data: { status: 'CANCELLED' },
       }),
     );
@@ -409,5 +412,20 @@ describe('OrdersService', () => {
     await expect(
       raced.service.updateStatus(orderId, { status: 'CONFIRMED' }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('does not dispatch an order before its delivery is assigned', async () => {
+    const { transaction, service } = makeService();
+    transaction.order.findFirst.mockResolvedValue({
+      id: orderId,
+      status: 'PREPARING',
+      items: [],
+    });
+    transaction.delivery.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateStatus(orderId, { status: 'OUT_FOR_DELIVERY' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(transaction.order.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -416,6 +416,41 @@ export class OrdersService {
         await this.payments.cancelPendingCod(transaction, current.id);
       }
 
+      if (nextStatus === 'CANCELLED') {
+        const deliveryUpdate = await transaction.delivery.updateMany({
+          where: {
+            orderId: current.id,
+            status: { in: ['PENDING', 'ASSIGNED', 'FAILED'] },
+          },
+          data: { status: 'CANCELLED' },
+        });
+        if (deliveryUpdate.count !== 1) {
+          throw new ConflictException(
+            'Delivery status does not allow this order cancellation.',
+          );
+        }
+      } else if (nextStatus === 'OUT_FOR_DELIVERY') {
+        const deliveryUpdate = await transaction.delivery.updateMany({
+          where: { orderId: current.id, status: 'ASSIGNED' },
+          data: { status: 'OUT_FOR_DELIVERY' },
+        });
+        if (deliveryUpdate.count !== 1) {
+          throw new ConflictException(
+            'Delivery must be assigned before the order is dispatched.',
+          );
+        }
+      } else if (nextStatus === 'DELIVERED') {
+        const deliveryUpdate = await transaction.delivery.updateMany({
+          where: { orderId: current.id, status: 'OUT_FOR_DELIVERY' },
+          data: { status: 'DELIVERED', deliveredAt: new Date() },
+        });
+        if (deliveryUpdate.count !== 1) {
+          throw new ConflictException(
+            'Delivery must be out for delivery before it can be completed.',
+          );
+        }
+      }
+
       const update = await transaction.order.updateMany({
         where: {
           id: current.id,
@@ -431,23 +466,6 @@ export class OrdersService {
         throw new ConflictException(
           'Order status changed concurrently. Refresh and retry.',
         );
-      }
-
-      if (nextStatus === 'CANCELLED') {
-        await transaction.delivery.updateMany({
-          where: { orderId: current.id },
-          data: { status: 'CANCELLED' },
-        });
-      } else if (nextStatus === 'OUT_FOR_DELIVERY') {
-        await transaction.delivery.updateMany({
-          where: { orderId: current.id },
-          data: { status: 'OUT_FOR_DELIVERY' },
-        });
-      } else if (nextStatus === 'DELIVERED') {
-        await transaction.delivery.updateMany({
-          where: { orderId: current.id },
-          data: { status: 'DELIVERED', deliveredAt: new Date() },
-        });
       }
 
       return transaction.order.findUniqueOrThrow({

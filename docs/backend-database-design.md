@@ -46,7 +46,7 @@ rules a second time.
 | Cart | Persistent customer cart and cart items; checks product state through Products and Inventory. |
 | Orders | Checkout orchestration, order snapshots, status transitions, cancellation, and inventory consistency. |
 | Payments | Order payment records and cash-on-delivery collection state; online provider integration is deferred. |
-| Delivery | Delivery status, delivery charges, service-area rules, and address snapshots. |
+| Delivery | Delivery status and order-address snapshots; service-area and charge policies are deferred. |
 | Admin | Administrative use cases that delegate to the relevant domain services. |
 
 Controllers handle HTTP concerns and call application services. Services own
@@ -223,6 +223,25 @@ The diagram corresponds to the models in
   in the same transaction as stock restoration and order cancellation.
 - Online payment initiation, provider callbacks, refunds, and UPI are not
   implemented in this phase.
+
+## Delivery API
+
+- Orders create a delivery record with an immutable snapshot of the selected
+  saved address. The initial delivery charge remains INR 0; service-area rules
+  and delivery charges are deferred.
+- `GET /delivery/orders/:orderId` requires CUSTOMER and checks order ownership.
+  `GET /delivery/admin/orders/:orderId` and paginated `GET /delivery/admin`
+  require ADMIN.
+- `PATCH /delivery/admin/orders/:orderId/status` requires ADMIN and validates
+  delivery transitions: pending to assigned, assigned to out-for-delivery or
+  failed, out-for-delivery to delivered or failed, and failed back to assigned
+  for retries. Delivered and cancelled deliveries are terminal.
+- Dispatch and completion go through Orders' transition rules and update order
+  and delivery state in the same transaction. Delivery cancellation is
+  performed through order cancellation, which also restores inventory and
+  cancels the pending COD payment.
+- This version tracks delivery status and the address snapshot only; it does
+  not assign drivers or store courier/provider data.
 
 ### Enforced by application services
 
