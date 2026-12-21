@@ -17,6 +17,7 @@ flowchart LR
   Inventory --> Products
   Orders --> Inventory
   Cart --> Products
+  Cart --> Inventory
   Orders --> Cart
   Orders --> Users
   Orders --> Products
@@ -42,7 +43,7 @@ rules a second time.
 | Products | Product details, daily prices, units, availability, and images; uses Categories. |
 | Inventory | Atomic stock adjustments, order reservations, and cancellation restores. |
 | Categories | Product classification and category availability. |
-| Cart | Persistent customer cart and cart items; checks product state through Products. |
+| Cart | Persistent customer cart and cart items; checks product state through Products and Inventory. |
 | Orders | Checkout orchestration, order snapshots, status transitions, cancellation, and inventory consistency. |
 | Payments | Payment records and payment-provider integration; starts with cash on delivery and can later support UPI. |
 | Delivery | Delivery status, delivery charges, service-area rules, and address snapshots. |
@@ -105,6 +106,8 @@ The diagram corresponds to the models in
   Administrators can archive products without removing order history.
 - Product creation starts with zero stock. Product stock is managed by the
   Inventory module, not by product catalog endpoints.
+- Cart items store quantities only. Each cart read uses the latest product
+  name, unit, price, image, and availability; cart prices are not snapshots.
 - A product's unit is immutable after creation. Creating a replacement product
   avoids changing the meaning of existing stock, carts, and order snapshots.
 - Inventory adjustments use atomic conditional updates. Order checkout reserves
@@ -166,6 +169,21 @@ The diagram corresponds to the models in
   `InventoryService.restoreStock` with their existing Prisma transaction
   client. Reservations require an active product, active category, and enough
   stock; failures abort the surrounding transaction.
+
+## Cart API
+
+- `GET /cart` returns the signed-in customer's cart with current product data
+  and current-price subtotals. Unavailable items remain visible with an
+  availability reason so the customer can remove them.
+- `POST /cart/items`, `PATCH /cart/items/:itemId`, `DELETE /cart/items/:itemId`,
+  and `DELETE /cart` require the CUSTOMER role. Every item lookup and mutation
+  is scoped to the authenticated user's cart.
+- Adding or updating validates current product/category availability, unit
+  quantity rules, and current stock. Cart changes use serializable
+  transactions; checkout still revalidates and reserves stock atomically.
+- The client never submits product prices or cart totals. Checkout recalculates
+  from current product prices; displayed subtotals round each line to two
+  decimal places using half-up rounding.
 
 ### Enforced by application services
 

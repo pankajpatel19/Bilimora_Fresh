@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CartModule } from './cart/cart.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { InventoryModule } from './inventory/inventory.module.js';
@@ -16,6 +17,7 @@ import { ProductsModule } from './products/products.module.js';
     }),
     PrismaModule,
     AuthModule,
+    CartModule,
     CategoriesModule,
     ProductsModule,
     InventoryModule,

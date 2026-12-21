@@ -6,9 +6,12 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { ProductUnit } from '../generated/prisma/client.js';
+import {
+  assertValidProductQuantity,
+  MAX_STOCK_QUANTITY,
+} from '../common/product-quantity.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const maximumStockQuantity = new Prisma.Decimal('999999999.999');
 const stockSelect = {
   id: true,
   name: true,
@@ -46,7 +49,7 @@ export class InventoryService {
       !delta.isFinite() ||
       delta.isZero() ||
       delta.decimalPlaces() > 3 ||
-      delta.abs().greaterThan(maximumStockQuantity)
+      delta.abs().greaterThan(MAX_STOCK_QUANTITY)
     ) {
       throw new BadRequestException(
         'Stock adjustment must be non-zero, fit the supported range, and use at most three decimal places.',
@@ -60,11 +63,11 @@ export class InventoryService {
     if (!product) {
       throw new NotFoundException('Product not found.');
     }
-    this.validateUnitQuantity(product.unit, delta.abs());
+    assertValidProductQuantity(product.unit, delta.abs());
 
     const stockQuantityCondition = delta.isNegative()
       ? { gte: delta.abs() }
-      : { lte: maximumStockQuantity.minus(delta) };
+      : { lte: MAX_STOCK_QUANTITY.minus(delta) };
     const result = await this.prisma.product.updateMany({
       where: {
         id: productId,
@@ -96,8 +99,6 @@ export class InventoryService {
     transaction: Prisma.TransactionClient,
     reservation: StockReservation,
   ): Promise<void> {
-    this.validatePositiveQuantity(reservation.quantity);
-
     const product = await transaction.product.findUnique({
       where: { id: reservation.productId },
       select: { id: true, unit: true, status: true },
@@ -108,7 +109,7 @@ export class InventoryService {
     if (product.status !== 'ACTIVE') {
       throw new ConflictException('Product is not available for sale.');
     }
-    this.validateUnitQuantity(product.unit, reservation.quantity);
+    assertValidProductQuantity(product.unit, reservation.quantity);
 
     const result = await transaction.product.updateMany({
       where: {
@@ -132,9 +133,6 @@ export class InventoryService {
     reservation: StockReservation,
     orderUnit: ProductUnit,
   ): Promise<void> {
-    this.validatePositiveQuantity(reservation.quantity);
-    this.validateUnitQuantity(orderUnit, reservation.quantity);
-
     const product = await transaction.product.findUnique({
       where: { id: reservation.productId },
       select: { id: true, unit: true },
@@ -147,12 +145,13 @@ export class InventoryService {
         'Product unit differs from the order snapshot; stock was not restored.',
       );
     }
+    assertValidProductQuantity(orderUnit, reservation.quantity);
 
     const result = await transaction.product.updateMany({
       where: {
         id: reservation.productId,
         stockQuantity: {
-          lte: maximumStockQuantity.minus(reservation.quantity),
+          lte: MAX_STOCK_QUANTITY.minus(reservation.quantity),
         },
       },
       data: { stockQuantity: { increment: reservation.quantity } },
@@ -165,30 +164,4 @@ export class InventoryService {
     }
   }
 
-  private validatePositiveQuantity(quantity: Prisma.Decimal): void {
-    if (
-      !quantity.isFinite() ||
-      !quantity.greaterThan(0) ||
-      quantity.decimalPlaces() > 3 ||
-      quantity.greaterThan(maximumStockQuantity)
-    ) {
-      throw new BadRequestException(
-        'Quantity must be positive, fit the supported range, and use at most three decimal places.',
-      );
-    }
-  }
-
-  private validateUnitQuantity(
-    unit: ProductUnit,
-    quantity: Prisma.Decimal,
-  ): void {
-    if (
-      (unit === 'PIECE' || unit === 'BUNCH') &&
-      !quantity.isInteger()
-    ) {
-      throw new BadRequestException(
-        `${unit} quantities must be whole numbers.`,
-      );
-    }
-  }
 }

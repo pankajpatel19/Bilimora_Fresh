@@ -140,6 +140,21 @@ export class ProductsService {
     return product;
   }
 
+  findForCart(transaction: Prisma.TransactionClient, id: string) {
+    return transaction.product.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        unitPrice: true,
+        stockQuantity: true,
+        status: true,
+        category: { select: { isActive: true } },
+      },
+    });
+  }
+
   async create(data: CreateProductInput) {
     await this.categories.findActiveById(data.categoryId);
 
