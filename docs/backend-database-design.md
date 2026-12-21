@@ -243,6 +243,19 @@ The diagram corresponds to the models in
 - This version tracks delivery status and the address snapshot only; it does
   not assign drivers or store courier/provider data.
 
+## Admin API
+
+- `GET /admin/dashboard` requires ADMIN and aggregates customer account
+  activity, product/category states, order/delivery states, and pending COD
+  count/amount. It uses current totals rather than time-zone-dependent daily
+  metrics.
+- `GET /admin/customers` requires ADMIN and supports name/email/phone search,
+  active-state filtering, and pagination. `GET /admin/customers/:customerId`
+  returns the profile, saved addresses, and order count without authentication
+  credentials.
+- Product, category, inventory, order, payment, and delivery writes remain in
+  their domain modules; the Admin module does not duplicate those rules.
+
 ### Enforced by application services
 
 - Only active, available products with sufficient stock can be checked out.
