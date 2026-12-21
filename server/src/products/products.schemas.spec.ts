@@ -3,6 +3,7 @@ import {
   createProductSchema,
   publicProductListSchema,
   updateProductImageSchema,
+  updateProductSchema,
 } from './products.schemas.js';
 
 describe('product request schemas', () => {
@@ -53,5 +54,11 @@ describe('product request schemas', () => {
     expect(
       updateProductImageSchema.parse({ sortOrder: 2 }),
     ).toEqual({ sortOrder: 2 });
+  });
+
+  it('keeps product units immutable after creation', () => {
+    expect(updateProductSchema.safeParse({ unit: 'PIECE' }).success).toBe(
+      false,
+    );
   });
 });

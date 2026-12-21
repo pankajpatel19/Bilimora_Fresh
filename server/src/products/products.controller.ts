@@ -166,10 +166,6 @@ export class ProductsController {
         name: { type: 'string', maxLength: 160 },
         description: { type: 'string', maxLength: 5000, nullable: true },
         categoryId: { type: 'string', format: 'uuid' },
-        unit: {
-          type: 'string',
-          enum: ['KILOGRAM', 'GRAM', 'PIECE', 'BUNCH'],
-        },
         unitPrice: {
           type: 'string',
           pattern: '^(?:0|[1-9]\\d{0,7})(?:\\.\\d{1,2})?$',

@@ -4,6 +4,7 @@ import { AppController } from './app.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnvironment } from './config/env.validation.js';
+import { InventoryModule } from './inventory/inventory.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -17,6 +18,7 @@ import { ProductsModule } from './products/products.module.js';
     AuthModule,
     CategoriesModule,
     ProductsModule,
+    InventoryModule,
   ],
   controllers: [AppController],
 })

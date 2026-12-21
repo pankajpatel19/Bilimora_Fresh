@@ -24,7 +24,6 @@ export const updateProductSchema = z
     name: z.string().trim().min(1).max(160).optional(),
     description: z.string().trim().min(1).max(5000).nullable().optional(),
     categoryId: z.string().uuid().optional(),
-    unit: productUnitSchema.optional(),
     unitPrice: priceSchema.optional(),
     status: productStatusSchema.optional(),
   })

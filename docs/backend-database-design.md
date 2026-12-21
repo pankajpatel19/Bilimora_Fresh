@@ -14,6 +14,8 @@ distributed services or cross-service consistency problems.
 flowchart LR
   Auth --> Users
   Products --> Categories
+  Inventory --> Products
+  Orders --> Inventory
   Cart --> Products
   Orders --> Cart
   Orders --> Users
@@ -37,7 +39,8 @@ rules a second time.
 | --- | --- |
 | Auth | Registration, login, sessions, and authorization in a later phase; uses Users for account data. |
 | Users | Customer and administrator profiles, account state, and saved addresses. |
-| Products | Product details, daily prices, units, availability, stock, and images; uses Categories. |
+| Products | Product details, daily prices, units, availability, and images; uses Categories. |
+| Inventory | Atomic stock adjustments, order reservations, and cancellation restores. |
 | Categories | Product classification and category availability. |
 | Cart | Persistent customer cart and cart items; checks product state through Products. |
 | Orders | Checkout orchestration, order snapshots, status transitions, cancellation, and inventory consistency. |
@@ -102,6 +105,13 @@ The diagram corresponds to the models in
   Administrators can archive products without removing order history.
 - Product creation starts with zero stock. Product stock is managed by the
   Inventory module, not by product catalog endpoints.
+- A product's unit is immutable after creation. Creating a replacement product
+  avoids changing the meaning of existing stock, carts, and order snapshots.
+- Inventory adjustments use atomic conditional updates. Order checkout reserves
+  stock through the Inventory service in the same Prisma transaction as order
+  creation; eligible cancellation restores it in that order transaction.
+- Inventory stores the current stock balance only. It does not keep a stock
+  movement ledger; add one if reconciliation or audit requirements justify it.
 - Product images are uploaded directly to Cloudinary with short-lived signed
   parameters. The API verifies image ownership, media type, format, and size
   before saving the Cloudinary `publicId` and secure URL. Cloudinary secrets
@@ -144,13 +154,26 @@ The diagram corresponds to the models in
   uploads and enforce the image formats and size limit configured for the
   application.
 
+## Inventory API
+
+- `GET /inventory/products/:productId` requires ADMIN and returns the product's
+  current stock balance.
+- `PATCH /inventory/products/:productId/adjustment` requires ADMIN and accepts
+  a signed decimal `delta`. Positive values add stock; negative values remove
+  stock. Updates are atomic, cannot make stock negative, and whole-item units
+  (`PIECE` and `BUNCH`) reject fractional changes.
+- Order services use `InventoryService.reserveStock` and
+  `InventoryService.restoreStock` with their existing Prisma transaction
+  client. Reservations require an active product, active category, and enough
+  stock; failures abort the surrounding transaction.
+
 ### Enforced by application services
 
 - Only active, available products with sufficient stock can be checked out.
-- Piece quantities must be whole numbers in both cart and order flows. The
-  database can check order-item units directly; it cannot check a cart item's
-  quantity against the unit on its related product with a normal row-level
-  constraint. The cart service must validate this.
+- Piece and bunch quantities must be whole numbers in both cart and order
+  flows. The database can check order-item units directly; it cannot check a
+  cart item's quantity against the unit on its related product with a normal
+  row-level constraint. The cart service must validate this.
 - Cart prices are not trusted as order prices. Checkout reads the current
   product price and stores it in the order-item snapshot.
 - The order subtotal, line totals, total, and delivery charge must agree.

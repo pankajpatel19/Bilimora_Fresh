@@ -52,6 +52,7 @@ describe('ProductsController (e2e)', () => {
       findUnique: jest.fn().mockResolvedValue(product),
       create: jest.fn().mockResolvedValue(product),
       update: jest.fn().mockResolvedValue(product),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     productImage: {
       create: jest.fn(),

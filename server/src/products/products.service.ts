@@ -171,7 +171,6 @@ export class ProductsService {
     } else if (data.status === 'ACTIVE') {
       await this.categories.findActiveById(currentProduct.categoryId);
     }
-
     const { unitPrice, ...productData } = data;
     try {
       return await this.prisma.product.update({
