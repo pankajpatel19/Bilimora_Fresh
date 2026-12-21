@@ -9,6 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus, ProductUnit } from '../generated/prisma/client.js';
 import { assertValidProductQuantity } from '../common/product-quantity.js';
 import { InventoryService } from '../inventory/inventory.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   AdminOrdersQuery,
@@ -93,6 +94,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
+    private readonly payments: PaymentsService,
   ) {}
 
   async createOrder(
@@ -411,6 +413,7 @@ export class OrdersService {
             item.unit,
           );
         }
+        await this.payments.cancelPendingCod(transaction, current.id);
       }
 
       const update = await transaction.order.updateMany({

@@ -45,7 +45,7 @@ rules a second time.
 | Categories | Product classification and category availability. |
 | Cart | Persistent customer cart and cart items; checks product state through Products and Inventory. |
 | Orders | Checkout orchestration, order snapshots, status transitions, cancellation, and inventory consistency. |
-| Payments | Payment records and payment-provider integration; starts with cash on delivery and can later support UPI. |
+| Payments | Order payment records and cash-on-delivery collection state; online provider integration is deferred. |
 | Delivery | Delivery status, delivery charges, service-area rules, and address snapshots. |
 | Admin | Administrative use cases that delegate to the relevant domain services. |
 
@@ -201,11 +201,28 @@ The diagram corresponds to the models in
 - Customers can list and read only their own orders and cancel through
   `POST /orders/:orderId/cancel` while the order is pending, confirmed, or
   preparing. Cancellation restores stock in the same transaction, marks the
-  delivery cancelled, and cannot be repeated or used after dispatch.
+  pending COD payment and delivery cancelled, and cannot be repeated or used
+  after dispatch.
 - Admins can list/read all orders and advance valid states through
   `PATCH /orders/admin/:orderId/status`. Legal transitions are pending to
   confirmed/cancelled, confirmed to preparing/cancelled, preparing to
   out-for-delivery/cancelled, and out-for-delivery to delivered.
+
+## Payments API
+
+- Orders create one pending `CASH_ON_DELIVERY` payment in the checkout
+  transaction. Payment amounts come from the server-calculated order total;
+  clients cannot create or change payment amounts.
+- `GET /payments/orders/:orderId` requires CUSTOMER and checks order ownership.
+  `GET /payments/admin/orders/:orderId` requires ADMIN.
+- `POST /payments/admin/orders/:orderId/cod-collection` requires ADMIN and
+  records collection only after dispatch, transitioning a pending COD payment
+  to paid with a server timestamp. Repeating collection or collecting before
+  dispatch conflicts.
+- Cancelling an eligible order changes its pending COD payment to CANCELLED
+  in the same transaction as stock restoration and order cancellation.
+- Online payment initiation, provider callbacks, refunds, and UPI are not
+  implemented in this phase.
 
 ### Enforced by application services
 

@@ -131,6 +131,21 @@ describe('OrdersController (e2e)', () => {
     delivery: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    payment: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: '00000000-0000-4000-8000-000000000070',
+        status: 'PENDING',
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        id: '00000000-0000-4000-8000-000000000070',
+        method: 'CASH_ON_DELIVERY',
+        status: 'PAID',
+        amount: new Prisma.Decimal('10.00'),
+        paidAt: new Date('2026-01-01T00:00:00Z'),
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      }),
+    },
   };
   const prisma = {
     $connect: jest.fn(),
@@ -150,6 +165,18 @@ describe('OrdersController (e2e)', () => {
       findMany: jest.fn().mockResolvedValue([order]),
       findFirst: jest.fn().mockResolvedValue(order),
       count: jest.fn().mockResolvedValue(1),
+    },
+    payment: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: '00000000-0000-4000-8000-000000000070',
+          method: 'CASH_ON_DELIVERY',
+          status: 'PENDING',
+          amount: new Prisma.Decimal('10.00'),
+          paidAt: null,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        },
+      ]),
     },
   };
   const inventory = {
@@ -179,6 +206,19 @@ describe('OrdersController (e2e)', () => {
     transaction.cart.findUnique.mockResolvedValue(cart);
     transaction.cartItem.deleteMany.mockResolvedValue({ count: 1 });
     transaction.delivery.updateMany.mockResolvedValue({ count: 1 });
+    transaction.payment.findFirst.mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000070',
+      status: 'PENDING',
+    });
+    transaction.payment.updateMany.mockResolvedValue({ count: 1 });
+    transaction.payment.findUniqueOrThrow.mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000070',
+      method: 'CASH_ON_DELIVERY',
+      status: 'PAID',
+      amount: new Prisma.Decimal('10.00'),
+      paidAt: new Date('2026-01-01T00:00:00Z'),
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
     prisma.order.findUnique.mockResolvedValue(null);
     prisma.order.findUniqueOrThrow.mockResolvedValue(order);
     prisma.order.findMany.mockResolvedValue([order]);

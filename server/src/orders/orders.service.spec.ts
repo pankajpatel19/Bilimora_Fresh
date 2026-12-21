@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { jest } from '@jest/globals';
 import { Prisma } from '../generated/prisma/client.js';
 import type { InventoryService } from '../inventory/inventory.service.js';
+import type { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OrdersService } from './orders.service.js';
 
@@ -167,14 +168,19 @@ describe('OrdersService', () => {
       reserveStock: jest.fn().mockResolvedValue(undefined),
       restoreStock: jest.fn().mockResolvedValue(undefined),
     };
+    const payments = {
+      cancelPendingCod: jest.fn().mockResolvedValue(undefined),
+    };
 
     return {
       prisma,
       transaction,
       inventory,
+      payments,
       service: new OrdersService(
         prisma as unknown as PrismaService,
         inventory as unknown as InventoryService,
+        payments as unknown as PaymentsService,
       ),
       setOrderRecord: (order: ReturnType<typeof makeOrder>) => {
         orderRecord = order;
@@ -343,7 +349,7 @@ describe('OrdersService', () => {
   });
 
   it('restores reserved quantities atomically when customer cancellation is eligible', async () => {
-    const { transaction, inventory, service } = makeService();
+    const { transaction, inventory, payments, service } = makeService();
 
     const order = await service.cancelForCustomer(userId, orderId);
 
@@ -363,6 +369,10 @@ describe('OrdersService', () => {
         where: { orderId },
         data: { status: 'CANCELLED' },
       }),
+    );
+    expect(payments.cancelPendingCod).toHaveBeenCalledWith(
+      expect.anything(),
+      orderId,
     );
   });
 

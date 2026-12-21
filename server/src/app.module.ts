@@ -7,6 +7,7 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -23,6 +24,7 @@ import { ProductsModule } from './products/products.module.js';
     ProductsModule,
     InventoryModule,
     OrdersModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
 })
