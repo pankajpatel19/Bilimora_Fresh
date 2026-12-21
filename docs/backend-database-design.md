@@ -54,9 +54,8 @@ when query complexity or a real testing boundary justifies it.
 Organize Zod schemas and request/response types with their owning module.
 Reusable infrastructure such as Prisma access, configuration, and shared
 validation helpers belongs in common infrastructure modules, not in domain
-modules. Avoid circular dependencies.
-The backend scaffold currently uses Vitest, while the Phase 2 stack specifies
-Jest. Resolve that test-runner mismatch before adding backend tests.
+modules. Avoid circular dependencies. The backend uses Jest for unit and
+integration tests.
 
 ## Database relationship diagram
 
@@ -98,6 +97,15 @@ The diagram corresponds to the models in
 - Public category reads include active categories only. Administrators
   deactivate categories by setting `isActive` to false, preserving product
   references instead of deleting the category row.
+- Public product reads include active and temporarily unavailable products in
+  active categories, but omit archived products and stock quantities.
+  Administrators can archive products without removing order history.
+- Product creation starts with zero stock. Product stock is managed by the
+  Inventory module, not by product catalog endpoints.
+- Product images are uploaded directly to Cloudinary with short-lived signed
+  parameters. The API verifies image ownership, media type, format, and size
+  before saving the Cloudinary `publicId` and secure URL. Cloudinary secrets
+  remain server-side.
 - `Product.stockQuantity` is the current stock balance, not an audit ledger.
   Add a stock-movement history only if operational reconciliation requires it.
 
@@ -116,8 +124,25 @@ The diagram corresponds to the models in
 - Timestamps use `TIMESTAMPTZ`; important lookup paths have explicit indexes.
 - Check constraints reject non-positive product prices, cart/order quantities,
   order-item prices, and payment amounts; negative stock and delivery charges;
-  negative image sort positions; and fractional piece quantities in order
-  items. Order line totals may be zero to allow for rounding.
+  negative image sort positions; and fractional piece or bunch quantities in
+  order items. Order line totals may be zero to allow for rounding.
+
+## Products API
+
+- `GET /products` and `GET /products/:id` are public and return only products
+  in active categories. Listing supports search, category/unit/price filters,
+  pagination, and sorting.
+- `GET /products/admin` and `GET /products/admin/:id` require the ADMIN role
+  and include stock quantities.
+- `POST /products` and `PATCH /products/:id` require the ADMIN role. Catalog
+  updates cannot set stock; new products start at zero stock.
+- Admin image routes issue signed upload parameters, associate verified
+  Cloudinary uploads, update image alt text/order, and delete remote images.
+  Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+  `CLOUDINARY_API_SECRET`, and `CLOUDINARY_UPLOAD_PRESET` together in the
+  server's private environment. The upload preset should require signed
+  uploads and enforce the image formats and size limit configured for the
+  application.
 
 ### Enforced by application services
 

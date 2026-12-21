@@ -6,6 +6,11 @@ const optionalBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean().optional());
 
+const optionalEnvironmentString = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string().trim().min(1).optional(),
+);
+
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -55,6 +60,10 @@ const environmentSchema = z
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
     SMTP_FROM: z.string().min(1).optional(),
+    CLOUDINARY_CLOUD_NAME: optionalEnvironmentString,
+    CLOUDINARY_API_KEY: optionalEnvironmentString,
+    CLOUDINARY_API_SECRET: optionalEnvironmentString,
+    CLOUDINARY_UPLOAD_PRESET: optionalEnvironmentString,
   })
   .superRefine((values, context) => {
     const origins = values.CORS_ORIGINS.split(',')
@@ -133,6 +142,24 @@ const environmentSchema = z
         code: 'custom',
         path: ['SMTP_PASSWORD'],
         message: 'SMTP_USER and SMTP_PASSWORD must be configured together.',
+      });
+    }
+
+    const cloudinarySettings = [
+      values.CLOUDINARY_CLOUD_NAME,
+      values.CLOUDINARY_API_KEY,
+      values.CLOUDINARY_API_SECRET,
+      values.CLOUDINARY_UPLOAD_PRESET,
+    ];
+    if (
+      cloudinarySettings.some(Boolean) &&
+      cloudinarySettings.some((value) => !value)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message:
+          'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, and CLOUDINARY_UPLOAD_PRESET must be configured together.',
       });
     }
   });

@@ -63,4 +63,23 @@ describe('validateEnvironment', () => {
       }),
     ).toThrow('AUTH_ACCESS_TOKEN_SECRET');
   });
+
+  it('requires all Cloudinary settings when image storage is enabled', () => {
+    expect(() =>
+      validateEnvironment({
+        ...validEnvironment,
+        CLOUDINARY_CLOUD_NAME: 'test-cloud',
+      }),
+    ).toThrow('CLOUDINARY_CLOUD_NAME');
+
+    expect(
+      validateEnvironment({
+        ...validEnvironment,
+        CLOUDINARY_CLOUD_NAME: 'test-cloud',
+        CLOUDINARY_API_KEY: 'test-api-key',
+        CLOUDINARY_API_SECRET: 'test-api-secret',
+        CLOUDINARY_UPLOAD_PRESET: 'signed-product-images',
+      }).CLOUDINARY_UPLOAD_PRESET,
+    ).toBe('signed-product-images');
+  });
 });

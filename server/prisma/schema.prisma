@@ -16,6 +16,7 @@ enum ProductUnit {
   KILOGRAM
   GRAM
   PIECE
+  BUNCH
 }
 
 enum ProductStatus {
@@ -173,6 +174,7 @@ model Product {
 model ProductImage {
   id        String   @id @default(uuid()) @db.Uuid
   productId String   @db.Uuid
+  publicId  String?  @unique @db.VarChar(255)
   url       String   @db.VarChar(2048)
   altText   String?  @db.VarChar(250)
   sortOrder Int      @default(0)
