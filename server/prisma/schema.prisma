@@ -208,21 +208,24 @@ model CartItem {
 }
 
 model Order {
-  id           String      @id @default(uuid()) @db.Uuid
-  orderNumber  String      @unique @db.VarChar(32)
-  userId       String      @db.Uuid
-  status       OrderStatus @default(PENDING)
-  itemSubtotal Decimal     @db.Decimal(12, 2)
-  total        Decimal     @db.Decimal(12, 2)
-  customerNote String?     @db.VarChar(500)
-  cancelledAt  DateTime?   @db.Timestamptz(3)
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
-  user         User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  items        OrderItem[]
-  payments     Payment[]
-  delivery     Delivery?
+  id             String      @id @default(uuid()) @db.Uuid
+  orderNumber    String      @unique @db.VarChar(32)
+  userId         String      @db.Uuid
+  status         OrderStatus @default(PENDING)
+  itemSubtotal   Decimal     @db.Decimal(12, 2)
+  total          Decimal     @db.Decimal(12, 2)
+  customerNote   String?     @db.VarChar(500)
+  cancelledAt    DateTime?   @db.Timestamptz(3)
+  idempotencyKey String?     @db.Uuid
+  requestHash    String?     @db.Char(64)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  payments       Payment[]
+  delivery       Delivery?
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }

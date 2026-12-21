@@ -185,6 +185,28 @@ The diagram corresponds to the models in
   from current product prices; displayed subtotals round each line to two
   decimal places using half-up rounding.
 
+## Orders API
+
+- `POST /orders` requires CUSTOMER, an owned `addressId`, and a UUID
+  `Idempotency-Key` header. The API supports cash on delivery only, currently
+  sets the delivery fee to ₹0, snapshots the saved address, and clears the cart
+  after a successful checkout.
+- Checkout is one serializable transaction: it re-reads the cart and address,
+  uses current product prices and names, validates whole-unit quantities and
+  availability, reserves stock conditionally, creates order/item/payment/
+  delivery snapshots, and clears cart items.
+- Reusing the same key and request returns the original order; reusing the key
+  with different checkout input conflicts. Generate a fresh UUID key for each
+  new checkout attempt.
+- Customers can list and read only their own orders and cancel through
+  `POST /orders/:orderId/cancel` while the order is pending, confirmed, or
+  preparing. Cancellation restores stock in the same transaction, marks the
+  delivery cancelled, and cannot be repeated or used after dispatch.
+- Admins can list/read all orders and advance valid states through
+  `PATCH /orders/admin/:orderId/status`. Legal transitions are pending to
+  confirmed/cancelled, confirmed to preparing/cancelled, preparing to
+  out-for-delivery/cancelled, and out-for-delivery to delivered.
+
 ### Enforced by application services
 
 - Only active, available products with sufficient stock can be checked out.
@@ -197,15 +219,16 @@ The diagram corresponds to the models in
 - The order subtotal, line totals, total, and delivery charge must agree.
   These are cross-row/calculated invariants and are validated while creating
   the order transactionally.
-- Delivery address and postal code must be within the seller's configured
-  service area.
+- The initial Orders policy accepts any customer-owned saved address with a
+  ₹0 delivery fee. A postal-code service area and delivery charges are not
+  enforced until the Delivery module introduces configured rules.
 - Order and payment status transitions must be validated; cancellation must
   restore stock at most once.
 
 ## Checkout transaction requirements
 
 Checkout must be one database transaction. In that transaction, re-read the
-cart and product state, validate quantities and serviceability, reserve or
+cart and product state, validate quantities, reserve or
 decrement stock with a conditional database update that succeeds only when
 enough stock remains, and create the order, item snapshots, payment record,
 delivery snapshot, and cart changes. If any product cannot be reserved or any
@@ -216,7 +239,8 @@ Cancellation must also use a transaction and a valid status transition so stock
 is restored once, not on repeated cancellation requests. Keep payment-provider
 network calls outside the database transaction; persist their results in a
 separate step. Checkout retry/idempotency behavior must be designed before
-exposing a public checkout API.
+exposing a public checkout API. The current API enforces this with a
+per-customer UUID idempotency key and a hash of the address and note input.
 
 ## Migration workflow
 
