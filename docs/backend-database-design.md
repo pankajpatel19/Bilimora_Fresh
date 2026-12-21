@@ -1,8 +1,8 @@
 # Backend and Database Design
 
-This document records the approved Phase 2 design. It describes planned module
-boundaries and database rules; authentication and business APIs have not been
-implemented.
+This document records the approved Phase 2 design and database rules.
+Authentication and initial Users and Categories APIs have since been
+implemented; remaining business modules are being built incrementally.
 
 ## Modular monolith
 
@@ -95,6 +95,9 @@ The diagram corresponds to the models in
   rather than deleting catalog records. Orders, order items, payments, and
   deliveries are retained; their foreign keys restrict deletion of referenced
   records.
+- Public category reads include active categories only. Administrators
+  deactivate categories by setting `isActive` to false, preserving product
+  references instead of deleting the category row.
 - `Product.stockQuantity` is the current stock balance, not an audit ledger.
   Add a stock-movement history only if operational reconciliation requires it.
 
