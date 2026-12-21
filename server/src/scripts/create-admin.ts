@@ -3,7 +3,7 @@ import * as argon2 from 'argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
 import { PrismaClient } from '../generated/prisma/client.js';
-import { normalizePhoneNumber } from '../auth/phone-number.js';
+import { normalizePhoneNumber } from '../common/phone-number.js';
 
 const connectionString = process.env.DATABASE_URL;
 const name = process.env.ADMIN_NAME?.trim();

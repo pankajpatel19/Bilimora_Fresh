@@ -22,7 +22,7 @@ import type {
   ResetPasswordInput,
 } from './auth.schemas.js';
 import { PasswordResetMailer } from './password-reset-mailer.service.js';
-import { normalizePhoneNumber } from './phone-number.js';
+import { normalizePhoneNumber } from '../common/phone-number.js';
 
 export interface AuthUser {
   id: string;

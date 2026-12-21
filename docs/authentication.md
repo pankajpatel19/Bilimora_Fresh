@@ -22,6 +22,28 @@ Swagger UI is available at `/docs`. It documents request shapes, cookie
 authentication, CSRF headers, and response/error behavior without embedding
 real credentials or tokens.
 
+## Customer profile and addresses
+
+`GET /auth/me` remains the authenticated current-profile endpoint. The Users
+API currently supports changing only the profile name through
+`PATCH /users/me`; email, phone, role, and account status are not editable
+through this endpoint.
+
+| Method | Endpoint                          | Purpose                                |
+| ------ | --------------------------------- | -------------------------------------- |
+| PATCH  | `/users/me`                       | Update the authenticated user's name   |
+| GET    | `/users/me/addresses`             | List the authenticated user's addresses |
+| POST   | `/users/me/addresses`             | Add an address                          |
+| GET    | `/users/me/addresses/:addressId`  | Retrieve an owned address               |
+| PATCH  | `/users/me/addresses/:addressId`  | Update an owned address                 |
+| DELETE | `/users/me/addresses/:addressId`  | Delete an owned address                 |
+
+These routes require authentication. Write requests also require the CSRF
+cookie/header pair and an allowed `Origin`. The server derives ownership from
+the authenticated user; clients cannot choose the `userId`. An address that
+does not exist or belongs to another customer returns `404`. Recipient phone
+numbers are normalized before storage.
+
 ## Cookie and CSRF behavior
 
 `/auth/login` sets short-lived `access_token` and long-lived `refresh_token`
